@@ -1,6 +1,33 @@
 import type { Http } from '@luckylillia-dev/plugin-sdk'
 import type { KookAssetResult, KookResponse } from './types.js'
 
+export interface FetchedFile {
+  data: ArrayBuffer
+  type: string
+  filename: string
+}
+
+export async function fetchHttpFile(http: Http, url: string, signal?: AbortSignal): Promise<FetchedFile> {
+  const response = await http(url, { method: 'GET', signal })
+  if (!response.ok) throw new Error(`HTTP ${response.status} ${response.statusText}`.trim())
+  const type = response.headers.get('content-type')?.split(';')[0]?.trim() || 'application/octet-stream'
+  let filename = ''
+  const cd = response.headers.get('content-disposition')
+  if (cd) {
+    const utf8 = /filename\*\s*=\s*UTF-8''([^;\s]+)/i.exec(cd)
+    const plain = /filename\s*=\s*"?([^";\r\n]+)"?/i.exec(cd)
+    filename = utf8 ? decodeURIComponent(utf8[1]) : (plain?.[1]?.trim() ?? '')
+  }
+  if (!filename && !url.startsWith('data:')) {
+    try {
+      const seg = new URL(url).pathname.split('/').pop() ?? ''
+      filename = decodeURIComponent(seg)
+    } catch {}
+  }
+  const data = await response.arrayBuffer()
+  return { data, type, filename }
+}
+
 /** Auth-related KOOK HTTP / business error codes */
 const AUTH_ERROR_CODES = new Set([401, 40100, 40101, 40102, 40103])
 
@@ -103,17 +130,25 @@ export class KookApi {
     const headers: Record<string, string> = {
       authorization: `Bot ${this.options.token}`,
     }
-    const init: RequestInit = { method, headers, signal: options.signal }
+    let payload: unknown
     if (options.data instanceof FormData) {
-      init.body = options.data
+      const encoded = new Response(options.data)
+      const ct = encoded.headers.get('content-type')
+      if (ct) headers['content-type'] = ct
+      payload = await encoded.arrayBuffer()
     } else if (options.data !== undefined && method !== 'GET' && method !== 'HEAD') {
       headers['content-type'] = 'application/json'
-      init.body = JSON.stringify(withoutUndefined(options.data))
+      payload = JSON.stringify(withoutUndefined(options.data))
     }
 
     let response: Response
     try {
-      response = await this.http.fetch(url, init)
+      response = await this.http(url, {
+        method,
+        headers,
+        ...(payload !== undefined ? { data: payload } : {}),
+        signal: options.signal,
+      })
     } catch (e) {
       throw this.redactError(e)
     }

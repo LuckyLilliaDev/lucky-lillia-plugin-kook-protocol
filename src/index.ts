@@ -13,7 +13,7 @@ export { KookApi, KookBot, KookError, KookGateway, Status, type KookInternal }
 export type * as Kook from './types.js'
 
 export const name = 'kook'
-export const inject = ['bots', 'http', 'webuiServer']
+export const inject = ['bots', 'std:http', 'webuiServer']
 
 declare module '@luckylillia-dev/plugin-sdk' {
   interface PlatformInternals {
@@ -41,7 +41,7 @@ export async function apply(ctx: Context, config: Config) {
   }
 
   // Automatically uses the builtin「代理」plugin when enabled
-  const http = ctx.http.extend({ timeout: HTTP_TIMEOUT })
+  const http = ctx.std.http.extend({ timeout: HTTP_TIMEOUT })
   const api = new KookApi(http, { token, endpoint: config.endpoint.trim() || DEFAULT_ENDPOINT })
 
   let bot!: KookBot

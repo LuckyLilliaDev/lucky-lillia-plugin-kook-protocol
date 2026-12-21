@@ -25,7 +25,7 @@ describe('KookApi', () => {
 
   it('normalizes endpoint, sends Bot auth header, and uploads assets', async () => {
     expect(normalizeEndpoint('https://www.kookapp.cn/api/v3/')).toBe('https://www.kookapp.cn')
-    const api = new KookApi(app.ctx.http, { token: TOKEN, endpoint: `${server.endpoint}/api/v3/` })
+    const api = new KookApi(app.ctx.std.http, { token: TOKEN, endpoint: `${server.endpoint}/api/v3/` })
     const me = await api.get('/user/me')
     expect(me.username).toBe('LilliaKook')
     expect(server.calls[0].authorization).toBe(`Bot ${TOKEN}`)
@@ -43,7 +43,7 @@ describe('KookApi', () => {
       if (attempts === 1) throw { httpStatus: 429, code: 429, message: 'Too Many Requests', retryAfter: 0 }
       return { items: [{ id: 'g1', name: 'Guild 1' }] }
     }
-    const api = new KookApi(app.ctx.http, { token: TOKEN, endpoint: server.endpoint })
+    const api = new KookApi(app.ctx.std.http, { token: TOKEN, endpoint: server.endpoint })
     const res = await api.get('/guild/list')
     expect(attempts).toBe(2)
     expect(res.items).toHaveLength(1)
@@ -102,12 +102,12 @@ describe('KookGateway helpers & lifecycle', () => {
     const fakeAgent = { id: 'proxy-agent' }
     app.ctx.on('http/proxy', (_url, proxy) => { proxy.url = 'http://127.0.0.1:7890' })
     app.ctx.on('http/fetch-init', (_url, init) => { init.dispatcher = fakeAgent })
-    const opts = resolveWebSocketOptions(app.ctx, app.ctx.http, 'wss://gw.kookapp.cn/gateway')
+    const opts = resolveWebSocketOptions(app.ctx, app.ctx.std.http, 'wss://gw.kookapp.cn/gateway')
     expect(opts).toEqual({ dispatcher: fakeAgent })
   })
 
   it('handles compress=1 zlib inflation, deduplicates sn, sends PING/PONG, and resumes on timeout', async () => {
-    const api = new KookApi(app.ctx.http, { token: TOKEN, endpoint: server.endpoint })
+    const api = new KookApi(app.ctx.std.http, { token: TOKEN, endpoint: server.endpoint })
     const events: KookEvent[] = []
     const statuses: number[] = []
     let dropPong = false
@@ -121,7 +121,7 @@ describe('KookGateway helpers & lifecycle', () => {
     const gateway = new KookGateway(
       app.ctx,
       api,
-      app.ctx.http,
+      app.ctx.std.http,
       {
         onEvent: e => events.push(e),
         onStatus: s => statuses.push(s),
@@ -184,14 +184,14 @@ describe('KookGateway helpers & lifecycle', () => {
   })
 
   it('supports compress=0 and resets session & sn on server RECONNECT (s=5)', async () => {
-    const api = new KookApi(app.ctx.http, { token: TOKEN, endpoint: server.endpoint })
+    const api = new KookApi(app.ctx.std.http, { token: TOKEN, endpoint: server.endpoint })
     const events: KookEvent[] = []
     const statuses: number[] = []
 
     const gateway = new KookGateway(
       app.ctx,
       api,
-      app.ctx.http,
+      app.ctx.std.http,
       { onEvent: e => events.push(e), onStatus: s => statuses.push(s) },
       app.ctx.logger('kook-test'),
       { compress: false, heartbeatInterval: 5000, heartbeatJitter: 0, ackTimeout: 500, backoffBase: 30, backoffMax: 100 },
@@ -230,12 +230,12 @@ describe('KookGateway helpers & lifecycle', () => {
     server.onWsConnect = (client) => {
       client.sendPacket({ s: GatewaySignal.HELLO, d: { code: 40101 } })
     }
-    const api = new KookApi(app.ctx.http, { token: TOKEN, endpoint: server.endpoint })
+    const api = new KookApi(app.ctx.std.http, { token: TOKEN, endpoint: server.endpoint })
     const statuses: number[] = []
     const gateway = new KookGateway(
       app.ctx,
       api,
-      app.ctx.http,
+      app.ctx.std.http,
       { onEvent: () => {}, onStatus: s => statuses.push(s) },
       app.ctx.logger('kook-test'),
       { compress: true, backoffBase: 20, ackTimeout: 300 },

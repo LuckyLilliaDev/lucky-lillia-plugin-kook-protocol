@@ -120,7 +120,7 @@ async function handleApiRequest(registry: RouteRegistry, request: Request): Prom
     }, { status: 400 })
   }
 
-  const http = primary.ctx.http.extend({ timeout: TEST_TIMEOUT })
+  const http = primary.ctx.std.http.extend({ timeout: TEST_TIMEOUT })
   const api = new KookApi(http, { token, endpoint: endpointInput })
   const started = Date.now()
   try {

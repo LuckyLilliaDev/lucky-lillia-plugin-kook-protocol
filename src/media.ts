@@ -3,6 +3,7 @@ import { mkdir, readdir, rm, stat, writeFile } from 'node:fs/promises'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import type { Http } from '@luckylillia-dev/plugin-sdk'
+import { fetchHttpFile } from './api.js'
 
 const MB = 1024 * 1024
 const DAY = 24 * 60 * 60 * 1000
@@ -71,7 +72,7 @@ export class MediaStore {
     const cached = this.known!.get(id)
     if (cached) return pathToFileURL(path.join(dir, cached)).href
     try {
-      const data = await this.http.file(item.url)
+      const data = await fetchHttpFile(this.http, item.url)
       if (data.data.byteLength > this.maxSizeMb * MB) return undefined
       const ext = extOf(item.name) || extFromUrl(item.url) || extOf(data.filename) || MIME_EXT[data.type.split(';')[0].trim().toLowerCase()] || ''
       const fileName = id + ext

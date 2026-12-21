@@ -1,5 +1,5 @@
 import { inflateSync } from 'node:zlib'
-import type { Context, Http, HttpFetchInit, Universal } from '@luckylillia-dev/plugin-sdk'
+import type { Context, Http, Universal } from '@luckylillia-dev/plugin-sdk'
 import { KookApi, KookError, sleep } from './api.js'
 import { GatewaySignal, type GatewayPacket, type KookEvent, type KookGatewayIndex } from './types.js'
 
@@ -88,15 +88,16 @@ export function resolveWebSocketOptions(ctx: Context, http: Http, wsUrl: string)
   if (httpUrl.protocol === 'wss:') httpUrl.protocol = 'https:'
   else if (httpUrl.protocol === 'ws:') httpUrl.protocol = 'http:'
 
-  const proxyUrl = http.proxy(httpUrl)
-  if (!proxyUrl) return undefined
+  const proxyRes = { url: '' }
+  ctx.emit('http/proxy' as never, httpUrl, proxyRes)
+  if (!proxyRes.url) return undefined
 
-  const init: HttpFetchInit = {}
-  ctx.emit('http/fetch-init', httpUrl, init, http.config)
+  const init: { dispatcher?: unknown } = {}
+  ctx.emit('http/fetch-init' as never, httpUrl, init, {})
   if (init.dispatcher) return { dispatcher: init.dispatcher }
 
   // Also check with the raw ws(s) URL in case a custom listener inspects ws/wss
-  ctx.emit('http/fetch-init', parsed, init, http.config)
+  ctx.emit('http/fetch-init' as never, parsed, init, {})
   if (init.dispatcher) return { dispatcher: init.dispatcher }
   return undefined
 }

@@ -3,7 +3,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { h } from '@luckylillia-dev/plugin-sdk'
 import type { Http, NeutralResource } from '@luckylillia-dev/plugin-sdk'
-import { KookApi, KookError } from './api.js'
+import { fetchHttpFile, KookApi, KookError } from './api.js'
 import type { CommandButtons } from './buttons.js'
 import { ChannelType, parseChannel } from './ids.js'
 import {
@@ -458,7 +458,7 @@ export class MessageEncoder {
       }
     }
     if (/^(https?|data):/i.test(src)) {
-      const file = await this.host.http.file(src)
+      const file = await fetchHttpFile(this.host.http, src)
       return {
         blob: new Blob([file.data], { type: file.type }),
         filename: explicitName || file.filename || defaultFilename(element.type, file.type),
